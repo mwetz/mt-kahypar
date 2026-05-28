@@ -43,10 +43,18 @@ template<typename PartitionedHypergraph>
 HyperedgeWeight quality(const PartitionedHypergraph& hg,
                         const Context& context,
                         const bool parallel = true);
+
+// ! Overload that accepts the objective and k explicitly.
+// ! k is required by the pipsipmpp objective for its penalty multiplier.
+// ! All other objectives ignore k.
 template<typename PartitionedHypergraph>
 HyperedgeWeight quality(const PartitionedHypergraph& hg,
                         const Objective objective,
-                        const bool parallel = true);
+                        const bool parallel = true,
+                        // >>> PIPSIPMPP: added k parameter (default 1 keeps
+                        // backward compatibility for non-pipsipmpp objectives)
+                        const PartitionID k = 1);
+                        // <<< PIPSIPMPP
 
 // ! Computes for a hyperedge the contribution to the corresponding objective function
 template<typename PartitionedHypergraph>
@@ -56,6 +64,14 @@ HyperedgeWeight contribution(const PartitionedHypergraph& hg,
 
 template<typename PartitionedHypergraph>
 bool isBalanced(const PartitionedHypergraph& phg, const Context& context);
+
+// >>> PIPSIPMPP: post-hoc equation (hyperedge) balance checker.
+// Returns true when each block's equation count is within
+// (1 + epsilon) * (total_edges / k).  Only meaningful for the pipsipmpp
+// objective but is safe to call for any objective.
+template<typename PartitionedHypergraph>
+bool isEdgeBalanced(const PartitionedHypergraph& phg, const Context& context);
+// <<< PIPSIPMPP
 
 template<typename PartitionedHypergraph>
 double imbalance(const PartitionedHypergraph& hypergraph, const Context& context);

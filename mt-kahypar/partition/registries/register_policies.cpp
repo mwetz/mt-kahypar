@@ -109,6 +109,9 @@ void register_policies() {
   REGISTER_POLICY(GainPolicy, GainPolicy::steiner_tree_for_graphs, SteinerTreeForGraphsTypes);
   #endif
   #endif
+  // >>> PIPSIPMPP
+  REGISTER_POLICY(GainPolicy, GainPolicy::pipsipmpp, PipsipmppGainTypes);
+  // <<< PIPSIPMPP
 }
 
 }  // namespace mt_kahypar

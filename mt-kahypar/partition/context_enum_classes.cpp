@@ -105,6 +105,9 @@ namespace mt_kahypar {
       case Objective::km1: return os << "km1";
       case Objective::soed: return os << "soed";
       case Objective::steiner_tree: return os << "steiner_tree";
+      // >>> PIPSIPMPP
+      case Objective::pipsipmpp: return os << "pipsipmpp";
+      // <<< PIPSIPMPP
       case Objective::UNDEFINED: return os << "UNDEFINED";
         // omit default case to trigger compiler warning for missing cases
     }
@@ -119,6 +122,9 @@ namespace mt_kahypar {
       case GainPolicy::steiner_tree: return os << "steiner_tree";
       case GainPolicy::cut_for_graphs: return os << "cut_for_graphs";
       case GainPolicy::steiner_tree_for_graphs: return os << "steiner_tree_for_graphs";
+      // >>> PIPSIPMPP
+      case GainPolicy::pipsipmpp: return os << "pipsipmpp";
+      // <<< PIPSIPMPP
       case GainPolicy::none: return os << "none";
         // omit default case to trigger compiler warning for missing cases
     }
@@ -326,6 +332,10 @@ namespace mt_kahypar {
       return Objective::soed;
     } else if (obj == "steiner_tree") {
       return Objective::steiner_tree;
+    // >>> PIPSIPMPP
+    } else if (obj == "pipsipmpp") {
+      return Objective::pipsipmpp;
+    // <<< PIPSIPMPP
     }
     throw InvalidParameterException("No valid objective function.");
     return Objective::UNDEFINED;

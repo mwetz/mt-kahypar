@@ -375,4 +375,11 @@ HyperedgeWeight soed(mt_kahypar_partitioned_hypergraph_t p) {
   });
 }
 
+template<bool Throwing>
+HyperedgeWeight pipsipmpp(mt_kahypar_partitioned_hypergraph_t p) {
+  return switch_phg<HyperedgeWeight, Throwing>(p, [&](const auto& phg) {
+    return metrics::quality(phg, Objective::pipsipmpp);
+  });
+}
+
 } // namespace lib

@@ -36,6 +36,9 @@
 #include "mt-kahypar/partition/refinement/gains/km1/km1_gain_cache.h"
 #include "mt-kahypar/partition/refinement/gains/cut/cut_gain_cache.h"
 #include "mt-kahypar/partition/refinement/gains/soed/soed_gain_cache.h"
+// >>> PIPSIPMPP
+#include "mt-kahypar/partition/refinement/gains/pipsipmpp/pipsipmpp_gain_cache.h"
+// <<< PIPSIPMPP
 #ifdef KAHYPAR_ENABLE_STEINER_TREE_METRIC
 #include "mt-kahypar/partition/refinement/gains/steiner_tree/steiner_tree_gain_cache.h"
 #endif
@@ -84,6 +87,10 @@ class GainCachePtr {
         return function(cast<GraphSteinerTreeGainCache>(gain_cache));
       #endif
       #endif
+      // >>> PIPSIPMPP
+      case GainPolicy::pipsipmpp:
+        return function(cast<PipsipmppGainCache>(gain_cache));
+      // <<< PIPSIPMPP
       case GainPolicy::none: break;
     }
     throw InvalidParameterException("No gain policy set");
@@ -117,6 +124,10 @@ class GainCachePtr {
         case GainPolicy::steiner_tree:
           return function(cast<SteinerTreeGainCache>(gain_cache));
         #endif
+        // >>> PIPSIPMPP
+        case GainPolicy::pipsipmpp:
+          return function(cast<PipsipmppGainCache>(gain_cache));
+        // <<< PIPSIPMPP
         default: break;
       }
     }
@@ -137,6 +148,9 @@ class GainCachePtr {
       #ifdef KAHYPAR_ENABLE_STEINER_TREE_METRIC
       ENABLE_GRAPHS(case GainPolicy::steiner_tree_for_graphs: return constructGainCache<GraphSteinerTreeGainCache>(context);)
       #endif
+      // >>> PIPSIPMPP
+      case GainPolicy::pipsipmpp: return constructGainCache<PipsipmppGainCache>(context);
+      // <<< PIPSIPMPP
       case GainPolicy::none:
         throw InvalidParameterException("No gain policy set");
       default: break;

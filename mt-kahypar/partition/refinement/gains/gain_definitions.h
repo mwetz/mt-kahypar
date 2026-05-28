@@ -66,6 +66,15 @@
 #include "mt-kahypar/partition/refinement/gains/cut_for_graphs/cut_gain_cache_for_graphs.h"
 #include "mt-kahypar/partition/refinement/gains/cut_for_graphs/cut_attributed_gains_for_graphs.h"
 #endif
+// >>> PIPSIPMPP: include concrete gain implementations once they exist.
+// These headers are stubs for now and will be replaced by the real
+// pipsipmpp-specific implementations in subsequent development steps.
+#include "mt-kahypar/partition/refinement/gains/pipsipmpp/pipsipmpp_attributed_gains.h"
+#include "mt-kahypar/partition/refinement/gains/pipsipmpp/pipsipmpp_gain_computation.h"
+#include "mt-kahypar/partition/refinement/gains/pipsipmpp/pipsipmpp_gain_cache.h"
+#include "mt-kahypar/partition/refinement/gains/pipsipmpp/pipsipmpp_rollback.h"
+#include "mt-kahypar/partition/refinement/gains/pipsipmpp/pipsipmpp_flow_network_construction.h"
+// <<< PIPSIPMPP
 #include "mt-kahypar/macros.h"
 #include "mt-kahypar/utils/exception.h"
 
@@ -133,6 +142,22 @@ struct SteinerTreeForGraphsTypes : public kahypar::meta::PolicyBase {
 #endif
 #endif
 
+// >>> PIPSIPMPP
+// Gain type bundle for the pipsipmpp objective.
+// All member types currently alias the km1 implementations as safe placeholders.
+// Replace each alias with a dedicated pipsipmpp implementation as the
+// refinement layer is developed (see the files under
+// partition/refinement/gains/pipsipmpp/).
+struct PipsipmppGainTypes : public kahypar::meta::PolicyBase {
+  using GainComputation         = PipsipmppGainComputation;
+  using AttributedGains         = PipsipmppAttributedGains;
+  using GainCache               = PipsipmppGainCache;
+  using DeltaGainCache          = DeltaPipsipmppGainCache;
+  using Rollback                = PipsipmppRollback;
+  using FlowNetworkConstruction = PipsipmppFlowNetworkConstruction;
+};
+// <<< PIPSIPMPP
+
 template<typename TypeTraitsT, typename GainTypesT>
 struct GraphAndGainTypes : public kahypar::meta::PolicyBase {
   using TypeTraits = TypeTraitsT;
@@ -155,13 +180,20 @@ using GainTypes = kahypar::meta::Typelist<Km1GainTypes,
                                           ENABLE_SOED(COMMA SoedGainTypes)
                                           ENABLE_STEINER_TREE(COMMA SteinerTreeGainTypes)
                                           ENABLE_GRAPHS(COMMA CutGainForGraphsTypes)
-                                          ENABLE_GRAPHS(ENABLE_STEINER_TREE(COMMA SteinerTreeForGraphsTypes))>;
+                                          ENABLE_GRAPHS(ENABLE_STEINER_TREE(COMMA SteinerTreeForGraphsTypes))
+                                          // >>> PIPSIPMPP
+                                          , PipsipmppGainTypes
+                                          // <<< PIPSIPMPP
+                                          >;
 
 #define _LIST_HYPERGRAPH_COMBINATIONS(TYPE_TRAITS)                                     \
   GraphAndGainTypes<TYPE_TRAITS, Km1GainTypes>,                                           \
   GraphAndGainTypes<TYPE_TRAITS, CutGainTypes>                                            \
   ENABLE_SOED(COMMA GraphAndGainTypes<TYPE_TRAITS COMMA SoedGainTypes>)                   \
-  ENABLE_STEINER_TREE(COMMA GraphAndGainTypes<TYPE_TRAITS COMMA SteinerTreeGainTypes>)
+  ENABLE_STEINER_TREE(COMMA GraphAndGainTypes<TYPE_TRAITS COMMA SteinerTreeGainTypes>)    \
+  /* >>> PIPSIPMPP */                                                                      \
+  , GraphAndGainTypes<TYPE_TRAITS, PipsipmppGainTypes>                                    \
+  /* <<< PIPSIPMPP */
 
 #define _LIST_GRAPH_COMBINATIONS(TYPE_TRAITS)                                             \
   GraphAndGainTypes<TYPE_TRAITS, CutGainForGraphsTypes>                                      \
@@ -178,7 +210,10 @@ using GraphAndGainTypesList = kahypar::meta::Typelist<_LIST_HYPERGRAPH_COMBINATI
   template class C(GraphAndGainTypes<TYPE_TRAITS COMMA Km1GainTypes>);                                \
   template class C(GraphAndGainTypes<TYPE_TRAITS COMMA CutGainTypes>);                                \
   ENABLE_SOED(template class C(GraphAndGainTypes<TYPE_TRAITS COMMA SoedGainTypes>);)                  \
-  ENABLE_STEINER_TREE(template class C(GraphAndGainTypes<TYPE_TRAITS COMMA SteinerTreeGainTypes>);)
+  ENABLE_STEINER_TREE(template class C(GraphAndGainTypes<TYPE_TRAITS COMMA SteinerTreeGainTypes>);)   \
+  /* >>> PIPSIPMPP */                                                                                  \
+  template class C(GraphAndGainTypes<TYPE_TRAITS COMMA PipsipmppGainTypes>);                          \
+  /* <<< PIPSIPMPP */
 
 #define _INSTANTIATE_CLASS_MACRO_FOR_GRAPH_COMBINATIONS(C, TYPE_TRAITS)                           \
   template class C(GraphAndGainTypes<TYPE_TRAITS COMMA CutGainForGraphsTypes>);                           \
@@ -206,6 +241,10 @@ using GraphAndGainTypesList = kahypar::meta::Typelist<_LIST_HYPERGRAPH_COMBINATI
     case GainPolicy::soed: ENABLE_SOED(_RETURN_COMBINED_POLICY(TYPE_TRAITS, SoedGainTypes))   \
     case GainPolicy::steiner_tree:                                                            \
       ENABLE_STEINER_TREE(_RETURN_COMBINED_POLICY(TYPE_TRAITS, SteinerTreeGainTypes))         \
+    /* >>> PIPSIPMPP */                                                                        \
+    case GainPolicy::pipsipmpp:                                                               \
+      _RETURN_COMBINED_POLICY(TYPE_TRAITS, PipsipmppGainTypes)                               \
+    /* <<< PIPSIPMPP */                                                                        \
     default: {                                                                                \
       throw InvalidParameterException("Invalid gain policy type");                            \
     }                                                                                         \

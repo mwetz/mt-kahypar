@@ -74,6 +74,9 @@ enum class Objective : uint8_t {
   km1,
   soed,
   steiner_tree,
+  // >>> PIPSIPMPP: new objective for PIPS-IPM++ block-structured partitioning
+  pipsipmpp,
+  // <<< PIPSIPMPP
   UNDEFINED
 };
 
@@ -84,6 +87,9 @@ enum class GainPolicy : uint8_t {
   steiner_tree,
   cut_for_graphs,
   steiner_tree_for_graphs,
+  // >>> PIPSIPMPP: gain policy for pipsipmpp objective
+  pipsipmpp,
+  // <<< PIPSIPMPP
   none
 };
 

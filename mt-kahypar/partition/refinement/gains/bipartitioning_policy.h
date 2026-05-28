@@ -44,6 +44,12 @@ struct BipartitioningPolicy {
       case GainPolicy::steiner_tree: return true;
       case GainPolicy::cut_for_graphs: return false;
       case GainPolicy::steiner_tree_for_graphs: return false;
+      // >>> PIPSIPMPP
+      // Use cut-net splitting: a hyperedge that is cut in a bipartition may
+      // still increase its connectivity (and incur a penalty) in further
+      // recursive bipartitions, so the split copies must be kept.
+      case GainPolicy::pipsipmpp: return true;
+      // <<< PIPSIPMPP
       case GainPolicy::none: throw InvalidParameterException("Gain policy is unknown");
     }
     throw InvalidParameterException("Gain policy is unknown");
@@ -58,6 +64,13 @@ struct BipartitioningPolicy {
       case GainPolicy::steiner_tree: return 1;
       case GainPolicy::cut_for_graphs: return 1;
       case GainPolicy::steiner_tree_for_graphs: return 1;
+      // >>> PIPSIPMPP
+      // A non-cut hyperedge costs 0 in the pipsipmpp metric.  Once it becomes
+      // cut it costs w(e) (2-link) or (1+k)*w(e) (multi-link).  A multiplier
+      // of 1 preserves the cut-bipartition invariant correctly: a 2-link cut
+      // in the bipartition maps 1-to-1 to a 2-link cut in the k-way partition.
+      case GainPolicy::pipsipmpp: return 1;
+      // <<< PIPSIPMPP
       case GainPolicy::none: throw InvalidParameterException("Gain policy is unknown");
     }
     throw InvalidParameterException("Gain policy is unknown");

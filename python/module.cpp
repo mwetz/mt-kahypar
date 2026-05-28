@@ -149,7 +149,8 @@ PYBIND11_MODULE(mtkahypar, m) {
   py::enum_<Objective>(m, "Objective", py::module_local())
     .value("CUT", Objective::cut)
     .value("KM1", Objective::km1)
-    .value("SOED", Objective::soed);
+    .value("SOED", Objective::soed)
+    .value("PIPSIPMPP", Objective::pipsipmpp);
 
   // ####################### Exceptions #######################
 
@@ -651,6 +652,8 @@ Construct a partitioned hypergraph from this hypergraph.
       "Computes the connectivity metric of the partition")
     .def("soed", &lib::soed<true>,
       "Computes the sum-of-external-degree metric of the partition")
+    .def("pipsipmpp", &lib::pipsipmpp<true>,
+      "Computes the PIPS-IPM++ metric of the partition")
     .def("steiner_tree",
       [&](mt_kahypar_partitioned_hypergraph_t p, mt_kahypar_py_target_graph_t graph) {
         return lib::switch_phg<PartitionID, true>(p, [&](auto& phg) {

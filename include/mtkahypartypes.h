@@ -107,7 +107,8 @@ typedef enum {
 typedef enum {
   CUT,
   KM1,
-  SOED
+  SOED,
+  PIPSIPMPP
 } mt_kahypar_objective_t;
 
 /**
