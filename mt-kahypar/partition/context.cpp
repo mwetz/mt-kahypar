@@ -452,6 +452,22 @@ namespace mt_kahypar {
 
     shared_memory.static_balancing_work_packages = std::clamp(shared_memory.static_balancing_work_packages, size_t(4), size_t(256));
 
+    if ( partition.objective == Objective::pipsipmpp ) {
+      if ( !target_graph ) {
+        partition.objective = Objective::km1;
+        if (partition.enable_logging) INFO("No block path provided for pipsipmpp metric. Switching to km1 metric.");
+      } else {
+        if ( partition.mode == Mode::deep_multilevel ) {
+          partition.mode = Mode::direct;
+          if (partition.enable_logging) INFO("Partitioning mode deep_multilevel is not supported for pipsipmpp. Using direct mode.");
+        }
+        if ( initial_partitioning.mode == Mode::deep_multilevel ) {
+          initial_partitioning.mode = Mode::direct;
+          if (partition.enable_logging) INFO("Initial partitioning mode deep_multilevel is not supported for pipsipmpp. Using direct mode.");
+        }
+      }
+    }
+
     if ( partition.objective == Objective::steiner_tree ) {
       if ( partition.preset_type == PresetType::large_k ) {
         // steiner trees scale really badly with k (cubic with no parallelization), so we don't want to support this
@@ -598,6 +614,12 @@ namespace mt_kahypar {
         "Steiner tree metric is deactivated. Add -DKAHYPAR_ENABLE_STEINER_TREE_METRIC=ON "
         "to the cmake command and rebuild Mt-KaHyPar.");
     }
+    if ( partition.objective == Objective::pipsipmpp ) {
+      throw InvalidParameterException(
+        "The pipsipmpp metric reuses the steiner tree gain computation, which is "
+        "deactivated. Add -DKAHYPAR_ENABLE_STEINER_TREE_METRIC=ON to the cmake "
+        "command and rebuild Mt-KaHyPar.");
+    }
     #endif
 
     if ( partition.instance_type == InstanceType::hypergraph ) {
@@ -606,6 +628,7 @@ namespace mt_kahypar {
         case Objective::cut: partition.gain_policy = GainPolicy::cut; break;
         case Objective::soed: partition.gain_policy = GainPolicy::soed; break;
         case Objective::steiner_tree: partition.gain_policy = GainPolicy::steiner_tree; break;
+        case Objective::pipsipmpp: partition.gain_policy = GainPolicy::steiner_tree; break;
         case Objective::UNDEFINED: partition.gain_policy = GainPolicy::none; break;
       }
     } else if ( partition.instance_type == InstanceType::graph ) {
@@ -635,7 +658,8 @@ namespace mt_kahypar {
     str << "-------------------------------------------------------------------------------\n";
     printParams(str, context.refinement, context.partition, context.partition.verbose_logging);
     str << "-------------------------------------------------------------------------------\n";
-    if ( context.partition.objective == Objective::steiner_tree ) {
+    if ( context.partition.objective == Objective::steiner_tree ||
+         context.partition.objective == Objective::pipsipmpp ) {
       printParams(str, context.mapping, context.partition, context.partition.verbose_logging);
       str << "-------------------------------------------------------------------------------\n";
     }

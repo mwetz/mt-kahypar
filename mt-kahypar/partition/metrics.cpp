@@ -122,6 +122,16 @@ struct ObjectiveFunction<PartitionedHypergraph, Objective::steiner_tree> {
   }
 };
 
+template<typename PartitionedHypergraph>
+struct ObjectiveFunction<PartitionedHypergraph, Objective::pipsipmpp> {
+  HyperedgeWeight operator()(const PartitionedHypergraph& phg, const HyperedgeID& he) const {
+    ASSERT(phg.hasTargetGraph());
+    const TargetGraph* target_graph = phg.targetGraph();
+    const HyperedgeWeight cost = target_graph->distance(phg.shallowCopyOfConnectivitySet(he));
+    return cost * phg.edgeWeight(he);
+  }
+};
+
 template<Objective objective, typename PartitionedHypergraph>
 HyperedgeWeight compute_objective_parallel(const PartitionedHypergraph& phg) {
   ObjectiveFunction<PartitionedHypergraph, objective> func;
@@ -174,6 +184,9 @@ HyperedgeWeight quality(const PartitionedHypergraph& hg,
     case Objective::steiner_tree:
       return parallel ? compute_objective_parallel<Objective::steiner_tree>(hg) :
         compute_objective_sequentially<Objective::steiner_tree>(hg);
+    case Objective::pipsipmpp:
+      return parallel ? compute_objective_parallel<Objective::pipsipmpp>(hg) :
+        compute_objective_sequentially<Objective::pipsipmpp>(hg);
     default: throw InvalidParameterException("Unknown Objective");
   }
   return 0;
@@ -188,6 +201,7 @@ HyperedgeWeight contribution(const PartitionedHypergraph& hg,
     case Objective::km1: return contribution<Objective::km1>(hg, he);
     case Objective::soed: return contribution<Objective::soed>(hg, he);
     case Objective::steiner_tree: return contribution<Objective::steiner_tree>(hg, he);
+    case Objective::pipsipmpp: return contribution<Objective::pipsipmpp>(hg, he);
     default: throw InvalidParameterException("Unknown Objective");
   }
   return 0;

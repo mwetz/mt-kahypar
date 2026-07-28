@@ -105,6 +105,7 @@ namespace mt_kahypar {
       case Objective::km1: return os << "km1";
       case Objective::soed: return os << "soed";
       case Objective::steiner_tree: return os << "steiner_tree";
+      case Objective::pipsipmpp: return os << "pipsipmpp";
       case Objective::UNDEFINED: return os << "UNDEFINED";
         // omit default case to trigger compiler warning for missing cases
     }
@@ -326,6 +327,8 @@ namespace mt_kahypar {
       return Objective::soed;
     } else if (obj == "steiner_tree") {
       return Objective::steiner_tree;
+    } else if (obj == "pipsipmpp") {
+      return Objective::pipsipmpp;
     }
     throw InvalidParameterException("No valid objective function.");
     return Objective::UNDEFINED;

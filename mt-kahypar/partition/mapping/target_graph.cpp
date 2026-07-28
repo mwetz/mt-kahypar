@@ -30,6 +30,7 @@
 #include <limits>
 
 #include "mt-kahypar/datastructures/static_graph.h"
+#include "mt-kahypar/datastructures/static_graph_factory.h"
 #include "mt-kahypar/partition/mapping/steiner_tree.h"
 #include "mt-kahypar/utils/exception.h"
 
@@ -37,6 +38,10 @@ namespace mt_kahypar {
 
 #ifdef KAHYPAR_ENABLE_STEINER_TREE_METRIC
 void TargetGraph::precomputeDistances(const size_t max_connectivity) {
+  if ( _cost_model == TargetGraphCostModel::pipsipmpp ) {
+    // Nothing to precompute, pipsipmppCost(...) is exact for every connectivity set.
+    return;
+  }
   ALWAYS_ASSERT(max_connectivity >= 2);
   if (!inputGraphIsConnected()) {
     throw InvalidInputException("Target graph must be connected, but it is not.");
@@ -55,8 +60,25 @@ void TargetGraph::precomputeDistances(const size_t max_connectivity) {
   _is_initialized = true;
 }
 
+ds::StaticGraph TargetGraph::buildPath(const PartitionID k) {
+  ALWAYS_ASSERT(k >= 2);
+  const HyperedgeID num_edges = k - 1;
+  vec<std::pair<HypernodeID, HypernodeID>> edges(num_edges);
+  for ( PartitionID i = 0; i + 1 < k; ++i ) {
+    edges[i] = std::make_pair(i, i + 1);
+  }
+  // Unit weights: the steiner tree distance on this graph is the index span.
+  return ds::StaticGraphFactory::construct_from_graph_edges(
+    k, num_edges, edges, nullptr, nullptr, true);
+}
+
 HyperedgeWeight TargetGraph::distance(const ds::StaticBitset& connectivity_set) const {
   ASSERT(_is_initialized);
+  if ( _cost_model == TargetGraphCostModel::pipsipmpp ) {
+    // Closed form, so we neither consult the precomputed distances nor the
+    // MST cache. This is what lifts the k <= 64 and large_k restrictions.
+    return pipsipmppCost(connectivity_set);
+  }
   const PartitionID connectivity = connectivity_set.popcount();
   if ( likely(connectivity <= _max_precomputed_connectitivty) ) {
     const size_t idx = index(connectivity_set);

@@ -320,10 +320,15 @@ namespace mt_kahypar {
 
     #ifdef KAHYPAR_ENABLE_STEINER_TREE_METRIC
     bool map_partition_to_target_graph_at_the_end = false;
-    if ( context.partition.objective == Objective::steiner_tree &&
+    const Objective target_graph_objective = context.partition.objective;
+    if ( requiresTargetGraph(context.partition.objective) &&
          context.mapping.use_two_phase_approach ) {
       map_partition_to_target_graph_at_the_end = true;
-      context.partition.objective = Objective::km1;
+      // The pipsipmpp cost is dominated by how many nets are cut at all, and the
+      // cut metric minimises exactly that, so use it for the partitioning phase
+      // and let the mapping phase optimise the block order.
+      context.partition.objective = target_graph_objective == Objective::pipsipmpp ?
+        Objective::cut : Objective::km1;
       context.setupGainPolicy();
     }
     #endif
@@ -344,7 +349,7 @@ namespace mt_kahypar {
     } else if (context.partition.mode == Mode::recursive_bipartitioning) {
       partitioned_hypergraph = RecursiveBipartitioning<TypeTraits>::partition(hypergraph, context, target_graph);
     } else if (context.partition.mode == Mode::deep_multilevel) {
-      ASSERT(context.partition.objective != Objective::steiner_tree);
+      ASSERT(!requiresTargetGraph(context.partition.objective));
       partitioned_hypergraph = DeepMultilevel<TypeTraits>::partition(hypergraph, context);
     } else {
       throw InvalidParameterException("Invalid partitioning mode!");
@@ -375,7 +380,7 @@ namespace mt_kahypar {
     #ifdef KAHYPAR_ENABLE_STEINER_TREE_METRIC
     if ( map_partition_to_target_graph_at_the_end ) {
       ASSERT(target_graph);
-      context.partition.objective = Objective::steiner_tree;
+      context.partition.objective = target_graph_objective;
       timer.start_timer("one_to_one_mapping", "One-To-One Mapping");
       InitialMapping<TypeTraits>::mapToTargetGraph(
         partitioned_hypergraph, *target_graph, context);

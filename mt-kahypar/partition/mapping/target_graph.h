@@ -61,6 +61,17 @@
 
 namespace mt_kahypar {
 
+// ! Cost model used to price the connectivity set of a hyperedge.
+enum class TargetGraphCostModel : uint8_t {
+  // ! Weight of a minimal steiner tree connecting the blocks in the target graph.
+  steiner_tree,
+  // ! PIPS-IPM++ aware cost: index span of the blocks plus a penalty for every
+  // ! block beyond the second (see docs/pips-aware-hypergraph-objective.md).
+  // ! Assumes a path topology and is computed in O(1) from the connectivity set,
+  // ! so it needs neither the precomputed distances nor the MST cache.
+  pipsipmpp
+};
+
 #ifdef KAHYPAR_ENABLE_STEINER_TREE_METRIC
 class TargetGraph {
 
@@ -117,7 +128,9 @@ class TargetGraph {
      #ifdef KAHYPAR_USE_GROWT
     _handles([&]() { return getHandle(); }),
      #endif
-    _stats() { }
+    _stats(),
+    _cost_model(TargetGraphCostModel::steiner_tree),
+    _global_link_penalty(0) { }
 
   TargetGraph(const TargetGraph&) = delete;
   TargetGraph & operator= (const TargetGraph &) = delete;
@@ -197,6 +210,10 @@ class TargetGraph {
   // ! Returns the shortest path between two blocks in the target graph
   HyperedgeWeight distance(const PartitionID i, const PartitionID j) const {
     ASSERT(_is_initialized);
+    if ( _cost_model == TargetGraphCostModel::pipsipmpp ) {
+      // Shortest path on the path topology, i.e. the index distance.
+      return i < j ? j - i : i - j;
+    }
     return _distances[index(i, j)];
   }
 
@@ -219,6 +236,77 @@ class TargetGraph {
     oss << " used_precomputed_distance=" << _stats.precomputed
         << " used_mst=" << _stats.cache_misses
         << " used_cached_mst=" << _stats.cache_hits;
+  }
+
+  // ####################### PIPS-IPM++ Cost Model #######################
+
+  TargetGraphCostModel costModel() const {
+    return _cost_model;
+  }
+
+  // ! Switches to the PIPS-IPM++ aware cost model. Only meaningful on a path
+  // ! topology, which is what buildPath(...) produces.
+  void setPipsipmppCostModel(const HyperedgeWeight global_link_penalty) {
+    ASSERT(global_link_penalty > 0);
+    _cost_model = TargetGraphCostModel::pipsipmpp;
+    _global_link_penalty = global_link_penalty;
+    // The cost is a closed form over the connectivity set, so there is nothing
+    // to precompute and every connectivity set is answered exactly.
+    _is_initialized = true;
+  }
+
+  HyperedgeWeight globalLinkPenalty() const {
+    return _global_link_penalty;
+  }
+
+  // ! Builds the path 0 - 1 - ... - (k-1) with unit edge weights. Under the
+  // ! steiner tree cost model the distance of a connectivity set on this graph
+  // ! is its index span, which is the ordering-aware part of the PIPS cost.
+  static ds::StaticGraph buildPath(const PartitionID k);
+
+  // ! PIPS-IPM++ aware cost of a connectivity set.
+  // !
+  // ! PIPS prices a linking constraint in exactly two ways: a constraint between
+  // ! two *consecutively ordered* blocks stays a cheap "2-link" that enters the
+  // ! root system linearly, and every other linking constraint enters it
+  // ! quadratically. Note that this puts a pair of far apart blocks in the same
+  // ! expensive class as a constraint touching three or more blocks, so the cost
+  // ! is essentially binary:
+  // !
+  // !   lambda <= 1                  -> 0                        (inside a leaf block)
+  // !   lambda == 2, span == 1       -> 1                        (cheap 2-link)
+  // !   otherwise                    -> P * (lambda - 1) + span - 1
+  // !
+  // ! The `P * (lambda - 1)` term is the cliff that separates the cheap case from
+  // ! everything else and keeps climbing per additional block, so reducing a
+  // ! 3-block constraint to a 2-block one is still rewarded. The `span - 1` term
+  // ! is a subordinate gradient that pulls the blocks of a linking constraint
+  // ! towards each other until they are adjacent and the cliff is paid back. It
+  // ! stays subordinate as long as P >= k.
+  // !
+  // ! At P == 1 this degenerates to `span + (lambda - 2)`, i.e. a pure
+  // ! ordering-driven cost with no cliff, which is useful as an ablation.
+  MT_KAHYPAR_ATTRIBUTE_ALWAYS_INLINE HyperedgeWeight pipsipmppCost(
+    const ds::StaticBitset& connectivity_set) const {
+    PartitionID connectivity = 0;
+    PartitionID min_block = kInvalidPartition;
+    PartitionID max_block = kInvalidPartition;
+    for ( const PartitionID block : connectivity_set ) {
+      ASSERT(block != kInvalidPartition && block < _k);
+      if ( min_block == kInvalidPartition ) min_block = block;
+      max_block = block;
+      ++connectivity;
+    }
+    if ( connectivity <= 1 ) {
+      return 0;
+    }
+    // The iterator enumerates set bits in increasing order, so max >= min.
+    ASSERT(max_block >= min_block);
+    const HyperedgeWeight span = max_block - min_block;
+    if ( connectivity == 2 && span == 1 ) {
+      return 1;
+    }
+    return _global_link_penalty * (connectivity - 1) + span - 1;
   }
 
  private:
@@ -285,6 +373,12 @@ class TargetGraph {
 
   // ! Cache stores the weight of MST computations
   mutable ConcurrentHashTable _cache;
+
+  // ! Cost model used to price a connectivity set
+  TargetGraphCostModel _cost_model;
+
+  // ! Penalty per block beyond the second in the pipsipmpp cost model
+  HyperedgeWeight _global_link_penalty;
 
   #ifdef KAHYPAR_USE_GROWT
   // ! Handle to access concurrent hash table

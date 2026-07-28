@@ -190,6 +190,8 @@ mt_kahypar_status_t mt_kahypar_set_context_parameter(mt_kahypar_context_t* conte
         return mt_kahypar_status_t::SUCCESS;
       } else if ( objective == "soed" ) {
         c.partition.objective = Objective::soed;
+      } else if ( objective == "pipsipmpp" ) {
+        c.partition.objective = Objective::pipsipmpp;
         return mt_kahypar_status_t::SUCCESS;
       }
       report_conversion_error("one of km1, cut, soed");
@@ -226,6 +228,8 @@ void mt_kahypar_set_partitioning_parameters(mt_kahypar_context_t* context,
       c.partition.objective = Objective::km1; break;
     case SOED:
       c.partition.objective = Objective::soed; break;
+    case PIPSIPMPP:
+      c.partition.objective = Objective::pipsipmpp; break;
   }
 }
 
@@ -249,6 +253,8 @@ mt_kahypar_objective_t mt_kahypar_get_objective(const mt_kahypar_context_t* cont
       return KM1;
     case Objective::soed:
       return SOED;
+    case Objective::pipsipmpp:
+      return PIPSIPMPP;
     case Objective::steiner_tree:
     case Objective::UNDEFINED:
       return static_cast<mt_kahypar_objective_t>(0);

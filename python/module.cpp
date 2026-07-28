@@ -149,7 +149,8 @@ PYBIND11_MODULE(mtkahypar, m) {
   py::enum_<Objective>(m, "Objective", py::module_local())
     .value("CUT", Objective::cut)
     .value("KM1", Objective::km1)
-    .value("SOED", Objective::soed);
+    .value("SOED", Objective::soed)
+    .value("PIPSIPMPP", Objective::pipsipmpp);
 
   // ####################### Exceptions #######################
 
@@ -390,7 +391,7 @@ Construct a target graph.
         return context.partition.objective;
       }, [](Context& context, const Objective objective) {
         context.partition.objective = objective;
-      }, "Sets the objective function for partitioning (CUT, KM1 or SOED)")
+      }, "Sets the objective function for partitioning (CUT, KM1, SOED or PIPSIPMPP)")
     .def_property("num_vcycles",
       [](const Context& context) {
         return context.partition.num_vcycles;
@@ -535,6 +536,36 @@ corresponding node or -1 if the node is not fixed.
   is able to acurately model wire-lengths in VLSI design or communication costs in a distributed system where some
   processors do not communicate directly with each other or different speeds.
           )pbdoc", py::arg("target_graph"), py::arg("context"), py::keep_alive<0, 1>())
+    .def("partition_pipsipmpp",
+      [&](mt_kahypar_hypergraph_t hypergraph, const Context& context,
+          const HyperedgeWeight global_link_penalty, const bool two_phase) {
+        TargetGraph target_graph(TargetGraph::buildPath(context.partition.k));
+        target_graph.setPipsipmppCostModel(global_link_penalty);
+        Context ctx(context);
+        ctx.mapping.use_two_phase_approach = two_phase;
+        auto result = lib::map_pipsipmpp(hypergraph, target_graph, ctx);
+        // target_graph is stack-allocated, so the result must not keep pointing at it
+        lib::detach_target_graph(result);
+        return result;
+      },
+      R"pbdoc(
+  Partitions the hypergraph with the PIPS-IPM++ aware objective and returns the partition.
+
+  The k blocks are laid out along a path 0 - 1 - ... - (k-1). The cost of a hyperedge is
+  the index span of the blocks it touches, plus `global_link_penalty` for every block
+  beyond the second. A hyperedge inside a single block is free, one spanning two adjacent
+  blocks costs 1, and one touching three or more blocks pays the penalty. This mirrors how
+  PIPS-IPM++ prices linking constraints: constraints between two consecutively ordered
+  blocks stay cheap, while constraints touching more blocks densify the root system.
+
+  :param context: the partitioning context (k must match the desired number of blocks)
+  :param global_link_penalty: penalty per block beyond the second
+  :raises RuntimeError: If partitioning fails
+  :param two_phase: partition with the cut metric first and only optimise the block
+      order under the pipsipmpp cost afterwards. Recommended: minimising the number
+      of cut nets dominates, and a single-phase search tends to bloat the linking set.
+          )pbdoc", py::arg("context"), py::arg("global_link_penalty") = 64,
+      py::arg("two_phase") = false, py::keep_alive<0, 1>())
   .def("create_partitioned_hypergraph",
     [&](mt_kahypar_hypergraph_t hypergraph,
         const Context& context,
@@ -660,6 +691,19 @@ Construct a partitioned hypergraph from this hypergraph.
           return metrics::quality(phg, Objective::steiner_tree);
         });
       }, "Computes the sum-of-external-degree metric of the partition", py::arg("target_graph"))
+    .def("pipsipmpp",
+      [&](mt_kahypar_partitioned_hypergraph_t p, const PartitionID k,
+          const HyperedgeWeight global_link_penalty) {
+        return lib::switch_phg<HyperedgeWeight, true>(p, [&](auto& phg) {
+          TargetGraph target_graph(TargetGraph::buildPath(k));
+          target_graph.setPipsipmppCostModel(global_link_penalty);
+          phg.setTargetGraph(&target_graph);
+          const HyperedgeWeight quality = metrics::quality(phg, Objective::pipsipmpp);
+          phg.setTargetGraph(nullptr);
+          return quality;
+        });
+      }, "Computes the PIPS-IPM++ linking cost of the partition",
+      py::arg("k"), py::arg("global_link_penalty") = 64)
     .def("is_compatible",
       [&](mt_kahypar_partitioned_hypergraph_t phg, PresetType preset) {
         return lib::is_compatible(phg, lib::get_preset_c_type(preset));

@@ -107,7 +107,10 @@ typedef enum {
 typedef enum {
   CUT,
   KM1,
-  SOED
+  SOED,
+  // PIPS-IPM++ aware cost: index span of the blocks touched by a hyperedge plus
+  // a penalty per block beyond the second. Requires a block path as target graph.
+  PIPSIPMPP
 } mt_kahypar_objective_t;
 
 /**

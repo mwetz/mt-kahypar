@@ -131,7 +131,7 @@ namespace {
       } else if ( context.initial_partitioning.mode == Mode::recursive_bipartitioning ) {
         RecursiveBipartitioning<TypeTraits>::partition(phg, ip_context, target_graph);
       } else if ( context.initial_partitioning.mode == Mode::deep_multilevel ) {
-        ASSERT(ip_context.partition.objective != Objective::steiner_tree);
+        ASSERT(!requiresTargetGraph(ip_context.partition.objective));
         ip_context.partition.enable_logging = false;
         DeepMultilevel<TypeTraits>::partition(phg, ip_context);
       } else {
@@ -152,7 +152,7 @@ namespace {
       phg.initializePartition();
 
       #ifdef KAHYPAR_ENABLE_STEINER_TREE_METRIC
-      if ( context.partition.objective == Objective::steiner_tree ) {
+      if ( requiresTargetGraph(context.partition.objective) ) {
         phg.setTargetGraph(target_graph);
         timer.start_timer("one_to_one_mapping", "One-To-One Mapping");
         // Try to improve current mapping
@@ -177,7 +177,7 @@ namespace {
       return success;
     }(), "Some fixed vertices are not assigned to their corresponding block");
 
-    if ( context.partition.objective == Objective::steiner_tree ) {
+    if ( requiresTargetGraph(context.partition.objective) ) {
       phg.setTargetGraph(target_graph);
     }
     io::printPartitioningResults(phg, context, "Initial Partitioning Results:");

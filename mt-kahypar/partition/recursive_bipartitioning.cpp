@@ -402,8 +402,8 @@ void RecursiveBipartitioning<TypeTraits>::partition(PartitionedHypergraph& hyper
   }
 
   Context rb_context(context);
-  if ( rb_context.partition.objective == Objective::steiner_tree ) {
-    // In RB mode, we optimize the km1 metric for the steiner tree metric and
+  if ( requiresTargetGraph(rb_context.partition.objective) ) {
+    // In RB mode, we optimize the km1 metric for the target graph metrics and
     // apply the permutation computed in the target graph to the partition.
     rb_context.partition.objective = PartitionedHypergraph::is_graph ?
       Objective::cut : Objective::km1;
@@ -427,7 +427,7 @@ void RecursiveBipartitioning<TypeTraits>::partition(PartitionedHypergraph& hyper
   }
 
   #ifdef KAHYPAR_ENABLE_STEINER_TREE_METRIC
-  if ( context.partition.objective == Objective::steiner_tree ) {
+  if ( requiresTargetGraph(context.partition.objective) ) {
     ASSERT(target_graph);
     utils::Timer& timer = utils.getTimer(context.utility_id);
     const bool was_enabled = timer.isEnabled();

@@ -74,8 +74,16 @@ enum class Objective : uint8_t {
   km1,
   soed,
   steiner_tree,
+  pipsipmpp,
   UNDEFINED
 };
+
+// ! Objectives that are evaluated on a target graph and therefore need one to be
+// ! installed on the partitioned hypergraph. Both reuse the steiner tree gain
+// ! computation; they differ only in the TargetGraph cost model.
+static inline bool requiresTargetGraph(const Objective objective) {
+  return objective == Objective::steiner_tree || objective == Objective::pipsipmpp;
+}
 
 enum class GainPolicy : uint8_t {
   km1,

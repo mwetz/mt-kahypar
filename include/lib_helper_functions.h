@@ -500,7 +500,10 @@ mt_kahypar_partitioned_hypergraph_t partition(mt_kahypar_hypergraph_t hg, const 
   return partition_impl(hg, partition_context, nullptr);
 }
 
-mt_kahypar_partitioned_hypergraph_t map(mt_kahypar_hypergraph_t hg, TargetGraph& target_graph, const Context& context) {
+mt_kahypar_partitioned_hypergraph_t map_impl(mt_kahypar_hypergraph_t hg,
+                                             TargetGraph& target_graph,
+                                             const Context& context,
+                                             const Objective objective) {
   if (static_cast<PartitionID>(target_graph.graph().initialNumNodes()) != context.partition.k) {
     std::stringstream ss;
     ss << "Mismatched number of blocks: the context specifies " << context.partition.k
@@ -508,8 +511,29 @@ mt_kahypar_partitioned_hypergraph_t map(mt_kahypar_hypergraph_t hg, TargetGraph&
     throw InvalidInputException(ss.str());
   }
   Context partition_context(context);
-  partition_context.partition.objective = Objective::steiner_tree;
+  partition_context.partition.objective = objective;
   return partition_impl(hg, partition_context, &target_graph);
+}
+
+mt_kahypar_partitioned_hypergraph_t map(mt_kahypar_hypergraph_t hg, TargetGraph& target_graph, const Context& context) {
+  return map_impl(hg, target_graph, context, Objective::steiner_tree);
+}
+
+// ! Partitions `hg` with the PIPS-IPM++ aware objective. `target_graph` is expected
+// ! to be a block path carrying the pipsipmpp cost model.
+mt_kahypar_partitioned_hypergraph_t map_pipsipmpp(mt_kahypar_hypergraph_t hg,
+                                                  TargetGraph& target_graph,
+                                                  const Context& context) {
+  return map_impl(hg, target_graph, context, Objective::pipsipmpp);
+}
+
+// ! Drops the target graph pointer that the partitioner installs on the result, so
+// ! the partition stays valid after a stack-allocated TargetGraph goes out of scope.
+void detach_target_graph(mt_kahypar_partitioned_hypergraph_t phg) {
+  switch_phg<int, true>(phg, [&](auto& p) {
+    p.setTargetGraph(nullptr);
+    return 0;
+  });
 }
 
 
